@@ -1,97 +1,135 @@
-# Prédiction du désabonnement des clients Telecom en temps réel
-
-## Objectif de projet:
-Ce projet a pour objectif principal le développement d'une application web basée sur l'API Apache Kafka Stream pour analyser les données et prédire en temps réel le désabonnement des clients d'un opérateur Telecom. L'application s'appuie sur les puissantes capacités de l'ingestion des données de Kafka Stream pour ingérer les données pertinentes, Apache Spark pour le traitement des données, MongoDB pour le stockage, Docker pour la containerisation, et Flask pour l'interface web.
-
-## Architecture du système:
-Le diagramme suivant illustre l'architecture du projet :
-![Architecture du système](flow_chart.png)
-
-## Guide d'installation:
-
-### Prérequis:
-* **Docker:** [https://www.docker.com/](https://www.docker.com/)
-* **Python 3.9:** [https://www.python.org/](https://www.python.org/)
-* **Git:** [https://git-scm.com/](https://git-scm.com/)
-
-### Installation:
-
-1. **Cloner le dépôt Git:**
+# Real-Time Telecom Customer Churn Prediction 📡
+ 
+A streaming data pipeline that predicts, in real time, which customers of a telecom operator are likely to churn, and displays the results in a web dashboard.
+ 
+Customer data is streamed with **Apache Kafka**, processed and scored by a pre-trained **Gradient-Boosted Trees** model in **Apache Spark Structured Streaming**, stored in **MongoDB**, and visualized in a **Flask** web app. Everything runs in **Docker** containers.
+ 
+> Academic project, Master's in IT Security & Big Data (FST Tanger), 2024.
+ 
+---
+ 
+## 🏗️ Architecture
+ 
+![System architecture](flow_chart.png)
+ 
+1. **Producer** (Python): reads customer records from a CSV file and sends them to the Kafka topic `churn_topic`
+2. **Kafka + Zookeeper**: ingest the data stream
+3. **Consumer** (PySpark Structured Streaming): reads the stream, cleans the data, and predicts churn with a pre-trained GBT model (Spark MLlib)
+4. **MongoDB**: stores the predictions
+5. **Flask web app**: displays charts and real-time churn insights
+## 🧰 Tech stack
+ 
+| Layer | Technologies |
+|---|---|
+| Data ingestion | Apache Kafka, Zookeeper (Confluent images) |
+| Stream processing & ML | Apache Spark 3.3 (Structured Streaming, MLlib GBT classifier) |
+| Storage | MongoDB |
+| Web dashboard | Flask, Matplotlib |
+| Infrastructure | Docker, Docker Compose |
+ 
+---
+ 
+## 🚀 Getting started
+ 
+### Prerequisites
+ 
+- [Docker](https://www.docker.com/) and Docker Compose
+- [Python 3.9+](https://www.python.org/)
+- [Git](https://git-scm.com/)
+### 1. Clone the repository
+ 
 ```bash
 git clone https://github.com/Ayoubto/churn-prediction.git
-cd projet_bigdata
+cd churn-prediction/projet_bigdata
 ```
-
-2. **Installer les dépendances Python:**
+ 
+### 2. Install the Python dependencies
+ 
 ```bash
 pip install -r requirements.txt
 ```
-
-3. **Configurer Kafka et Zookeeper:**
-* **Configuration de Kafka et Zookeeper en utilisant Docker Compose:** Démarrez Kafka et Zookeeper en arrière-plan puis vérifiez l'état des services.
+ 
+### 3. Start Kafka, Zookeeper, Spark and MongoDB
+ 
 ```bash
-docker-compose -f Docker-Compose.yml up -d
-docker-compose -f Docker-Compose.yml ps  # Vérification
+docker-compose -f Docker_Compose.yml up -d
+docker-compose -f Docker_Compose.yml ps   # check that all services are running
 ```
-* **Création du sujet Kafka:** Une fois Kafka et Zookeeper opérationnels, accédez au conteneur kafka2 et créez le sujet churn_topic pour recevoir les flux de données clients.
+ 
+### 4. Create the Kafka topic
+ 
 ```bash
 docker exec -it kafka2 /bin/bash
 kafka-topics --create --topic churn_topic --bootstrap-server localhost:9092
-kafka-topics --describe --topic churn_topic --bootstrap-server localhost:9092  # Vérification
+kafka-topics --describe --topic churn_topic --bootstrap-server localhost:9092   # check
+exit
 ```
-
-4. **Préparer Kafka Container:**
+ 
+### 5. Copy the files into the containers
+ 
 ```bash
-docker cp Producer.py kafka2:/opt/Producer.py
-docker cp churn-bigml-20.csv kafka2:/opt/churn-bigml-20.csv
-```
-
-5. **Préparer Spark Container:**
-```bash
+# Kafka container: producer script and dataset
+docker cp Producer/Producer.py kafka2:/opt/Producer.py
+docker cp Producer/churn-bigml-20.csv kafka2:/opt/churn-bigml-20.csv
+ 
+# Spark container: trained model and consumer script
 docker cp gbt_model spark2:/opt/bitnami/gbt_model
-docker cp Consumer.py spark2:/opt/bitnami/spark/Consumer.py
+docker cp Consumer/Consumer.py spark2:/opt/bitnami/spark/Consumer.py
 ```
-
-6. **Construire l'image Docker du Producer:**
+ 
+### 6. Build and run the producer container
+ 
+Make sure the `kafka2` container is running first.
+ 
 ```bash
 docker build -t churn-producer ./Producer
-```
-
-7. **Exécuter le Producer Container:**
-<br>Assurez-vous que le conteneur kafka2 est en marche avant d'exécutez le Producer Container en montant les volumes du kafka2 pour accéder aux fichiers.
-```bash
 docker run -it --rm --name churn-producer-container --volumes-from kafka2 churn-producer
 ```
-
-8. **Démarrer le Kafka Producer:**
-<br>Ouvrez un nouveau terminal et naviguez vers le répertoire Producer, puis lancez Producer.py pour envoyer des données à Kafka.
+ 
+### 7. Start the Kafka producer
+ 
+In a new terminal:
+ 
 ```bash
+cd Producer
 python Producer.py
 ```
-
-9. **Démarrer le Spark Consumer:**
-<br>Ouvrez un nouveau terminal et naviguer vers le répertoire Consumer, puis lancez Consumer.py pour traiter les données en temps réel avec Spark.
+ 
+### 8. Start the Spark consumer
+ 
+In a new terminal:
+ 
 ```bash
+cd Consumer
 python Consumer.py
 ```
-
-10. **Exécuter l'application web:**
+ 
+### 9. Run the web dashboard
+ 
 ```bash
-run app.py
+cd "../Flask project2/Flask project"
+python app.py
 ```
-
-## Fonctionnalités et utilisation:
-L'application web de ce projet offre une interface intuitive et conviviale pour visualiser les résultats de l'analyse de données et les prédictions de désabonnement en temps réel. Elle permet aux utilisateurs d'accéder à des informations précieuses pour comprendre le comportement des clients, identifier les risques de désabonnement et prendre des mesures proactives pour fidéliser la clientèle.
-![Application web](web_interface1.jpg)
-![Application web](web_interface2.jpg)
-
-## Contributeurs:
-
-### Réalisé par:
-* Abderrazzak EL BOURKADI
-* Adnan EL HAYANI
-* Ayoub ET-TOUBI
-* Firdaous BOULBEN
-
-### Encadré par:
-Pr. Yasyn EL YUSUFI
+ 
+---
+ 
+## 📊 Features
+ 
+The dashboard turns the streamed predictions into actionable insights: it shows churn results in real time, helps understand customer behavior, identify customers at risk, and take proactive retention actions.
+ 
+![Web dashboard](web_interface1.jpg)
+![Web dashboard](web_interface2.jpg)
+ 
+📄 Full technical report (in French): [Rapport technique.pdf](Rapport%20technique.pdf)
+ 
+---
+ 
+## 👥 Team
+ 
+Built by:
+- Abderrazzak EL BOURKADI
+- Adnan EL HAYANI
+- **Ayoub ET-TOUBI**
+- Firdaous BOULBEN
+Supervised by **Pr. Yasyn EL YUSUFI**.
+ 
